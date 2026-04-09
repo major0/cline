@@ -64,6 +64,7 @@ export const GlobalFileNames = {
 	cursorRulesFile: ".cursorrules",
 	windsurfRules: ".windsurfrules",
 	agentsRulesFile: "AGENTS.md",
+	kiroSteeringDir: ".kiro/steering",
 	taskMetadata: "task_metadata.json",
 	mcpMarketplaceCatalog: "mcp_marketplace_catalog.json",
 	remoteConfig: (orgId: string) => `remote_config_${orgId}.json`,
@@ -116,6 +117,14 @@ export async function getDocumentsPath(): Promise<string> {
  */
 export function getClineHomePath(): string {
 	return path.join(os.homedir(), ".cline")
+}
+
+/**
+ * Returns the path to the global Kiro steering directory (~/.kiro/steering).
+ * Does not create the directory — it may not exist if the user doesn't use Kiro.
+ */
+export function getKiroGlobalSteeringPath(): string {
+	return path.join(os.homedir(), ".kiro", "steering")
 }
 
 export async function ensureTaskDirectoryExists(taskId: string): Promise<string> {

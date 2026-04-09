@@ -333,6 +333,12 @@ Otherwise, if you have not completed the task and do not need additional informa
 	agentsRulesLocalFileInstructions: (cwd: string, content: string) =>
 		`# AGENTS.md\n\nThe following is provided by AGENTS.md files found recursively throughout this working directory (${cwd.toPosix()}) where the user has specified instructions. Nested AGENTS.md will be combined below, and you should only apply the instructions for each AGENTS.md file that is directly applicable to the current task, i.e. if you are reading or writing to a file in that directory.\n\n${content}`,
 
+	kiroSteeringGlobalInstructions: (globalPath: string, content: string) =>
+		`# .kiro/steering/\n\nThe following is provided by a global .kiro/steering/ directory, located at ${globalPath.toPosix()}, where the user has specified Kiro steering instructions for all working directories:\n\n${content}`,
+
+	kiroSteeringLocalInstructions: (cwd: string, content: string) =>
+		`# .kiro/steering/\n\nThe following is provided by a .kiro/steering/ directory where the user has specified Kiro steering instructions for this working directory (${cwd.toPosix()}):\n\n${content}`,
+
 	fileContextWarning: (editedFiles: string[]): string => {
 		const fileCount = editedFiles.length
 		const fileVerb = fileCount === 1 ? "file has" : "files have"
