@@ -245,6 +245,7 @@ const USER_SETTINGS_FIELDS = {
 		default: DEFAULT_AUTO_APPROVAL_SETTINGS as AutoApprovalSettings,
 	},
 	globalClineRulesToggles: { default: {} as ClineRulesToggles },
+	kiroGlobalSteeringToggles: { default: {} as ClineRulesToggles },
 	globalWorkflowToggles: { default: {} as ClineRulesToggles },
 	globalSkillsToggles: { default: {} as Record<string, boolean> },
 	browserSettings: {
@@ -359,6 +360,7 @@ export const LocalStateKeys = [
 	"localWindsurfRulesToggles",
 	"localAgentsRulesToggles",
 	"localSkillsToggles",
+	"kiroLocalSteeringToggles",
 	"workflowToggles",
 ] as const
 

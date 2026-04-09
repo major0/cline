@@ -80,6 +80,8 @@ export interface ExtensionState {
 	remoteRulesToggles?: ClineRulesToggles
 	remoteWorkflowToggles?: ClineRulesToggles
 	localAgentsRulesToggles: ClineRulesToggles
+	kiroLocalSteeringToggles: ClineRulesToggles
+	kiroGlobalSteeringToggles: ClineRulesToggles
 	mcpResponsesCollapsed?: boolean
 	strictPlanModeEnabled?: boolean
 	yoloModeToggled?: boolean
