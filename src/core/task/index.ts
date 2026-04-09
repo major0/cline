@@ -19,6 +19,11 @@ import {
 	getLocalWindsurfRules,
 	refreshExternalRulesToggles,
 } from "@core/context/instructions/user-instructions/external-rules"
+import {
+	getGlobalKiroSteering,
+	getLocalKiroSteering,
+	refreshKiroSteeringToggles,
+} from "@core/context/instructions/user-instructions/kiro-rules"
 import { sendPartialMessageEvent } from "@core/controller/ui/subscribeToPartialMessage"
 import { getHookModelContext } from "@core/hooks/hook-model-context"
 import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
@@ -1889,6 +1894,7 @@ export class Task {
 			this.controller,
 			this.cwd,
 		)
+		const { kiroGlobalToggles, kiroLocalToggles } = await refreshKiroSteeringToggles(this.controller, this.cwd)
 
 		const evaluationContext = await RuleContextBuilder.buildEvaluationContext({
 			cwd: this.cwd,
@@ -1918,6 +1924,13 @@ export class Task {
 		const localWindsurfRulesFileInstructions = await getLocalWindsurfRules(this.cwd, windsurfLocalToggles)
 
 		const localAgentsRulesFileInstructions = await getLocalAgentsRules(this.cwd, agentsLocalToggles)
+
+		const globalKiroSteering = await getGlobalKiroSteering(kiroGlobalToggles, {
+			candidatePaths: evaluationContext.paths,
+		})
+		const localKiroSteering = await getLocalKiroSteering(this.cwd, kiroLocalToggles, {
+			candidatePaths: evaluationContext.paths,
+		})
 
 		const clineIgnoreContent = this.clineIgnoreController.clineIgnoreContent
 		let clineIgnoreInstructions: string | undefined
@@ -1974,6 +1987,8 @@ export class Task {
 			localCursorRulesDirInstructions,
 			localWindsurfRulesFileInstructions,
 			localAgentsRulesFileInstructions,
+			globalKiroSteeringInstructions: globalKiroSteering.instructions,
+			localKiroSteeringInstructions: localKiroSteering.instructions,
 			clineIgnoreInstructions,
 			preferredLanguageInstructions,
 			browserSettings: this.stateManager.getGlobalSettingsKey("browserSettings"),

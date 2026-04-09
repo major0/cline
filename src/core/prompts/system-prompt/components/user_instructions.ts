@@ -16,6 +16,8 @@ export async function getUserInstructions(variant: PromptVariant, context: Syste
 		context.localCursorRulesDirInstructions,
 		context.localWindsurfRulesFileInstructions,
 		context.localAgentsRulesFileInstructions,
+		context.globalKiroSteeringInstructions,
+		context.localKiroSteeringInstructions,
 		context.clineIgnoreInstructions,
 		context.preferredLanguageInstructions,
 	)
@@ -39,6 +41,8 @@ function buildUserInstructions(
 	localCursorRulesDirInstructions?: string,
 	localWindsurfRulesFileInstructions?: string,
 	localAgentsRulesFileInstructions?: string,
+	globalKiroSteeringInstructions?: string,
+	localKiroSteeringInstructions?: string,
 	clineIgnoreInstructions?: string,
 	preferredLanguageInstructions?: string,
 ): string | undefined {
@@ -63,6 +67,12 @@ function buildUserInstructions(
 	}
 	if (localAgentsRulesFileInstructions) {
 		customInstructions.push(localAgentsRulesFileInstructions)
+	}
+	if (globalKiroSteeringInstructions) {
+		customInstructions.push(globalKiroSteeringInstructions)
+	}
+	if (localKiroSteeringInstructions) {
+		customInstructions.push(localKiroSteeringInstructions)
 	}
 	if (clineIgnoreInstructions) {
 		customInstructions.push(clineIgnoreInstructions)

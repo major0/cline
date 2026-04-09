@@ -109,6 +109,8 @@ export interface SystemPromptContext {
 	readonly localCursorRulesDirInstructions?: string
 	readonly localWindsurfRulesFileInstructions?: string
 	readonly localAgentsRulesFileInstructions?: string
+	readonly globalKiroSteeringInstructions?: string
+	readonly localKiroSteeringInstructions?: string
 	readonly clineIgnoreInstructions?: string
 	readonly preferredLanguageInstructions?: string
 	readonly browserSettings?: BrowserSettings
