@@ -2,6 +2,7 @@ import { Anthropic } from "@anthropic-ai/sdk"
 import * as diff from "diff"
 import * as path from "path"
 import { Mode } from "@/shared/storage/types"
+import { AutoRuleEntry } from "../context/instructions/user-instructions/kiro-rules"
 import { ClineIgnoreController, LOCK_TEXT_SYMBOL } from "../ignore/ClineIgnoreController"
 
 const CONTEXT_WINDOW_WARNING_THRESHOLD_PERCENT = 50
@@ -338,6 +339,16 @@ Otherwise, if you have not completed the task and do not need additional informa
 
 	kiroSteeringLocalInstructions: (cwd: string, content: string) =>
 		`# .kiro/steering/\n\nThe following is provided by a .kiro/steering/ directory where the user has specified Kiro steering instructions for this working directory (${cwd.toPosix()}):\n\n${content}`,
+
+	steeringSummaryInstructions: (entries: AutoRuleEntry[]): string | undefined => {
+		if (entries.length === 0) return undefined
+		const lines = entries.map((e) => {
+			const label = e.displayName ? ` (${e.displayName})` : ""
+			const tag = e.mode === "manual" ? " [manual — user-activated]" : ""
+			return `• "${e.key}"${label} — ${e.description}${tag}`
+		})
+		return `# Available Steering Rules\n\nThe following steering rules are available but not yet loaded. Call the load_steering_rule tool with the rule name when a rule is relevant to the current task.\n\n${lines.join("\n")}`
+	},
 
 	fileContextWarning: (editedFiles: string[]): string => {
 		const fileCount = editedFiles.length

@@ -54,12 +54,103 @@ export function evaluateKiroInclusion(frontmatter: Record<string, unknown>, cand
 			if (!frontmatter.description) {
 				Logger.error("inclusion: auto requires a 'description' field in frontmatter, but none was found")
 			}
-			Logger.warn("inclusion: auto is not yet implemented, treating as manual")
 			return { included: false }
 
 		default:
 			Logger.warn(`Unknown Kiro steering inclusion mode "${raw}", treating as always`)
 			return { included: true }
+	}
+}
+
+export type AutoRuleEntry = {
+	key: string
+	displayName?: string
+	description: string
+	absolutePath: string
+	scope: "global" | "local"
+	mode: "auto" | "manual"
+}
+
+export async function buildAutoRuleRegistry(
+	globalSteeringPath: string,
+	localSteeringPath: string,
+	globalToggles: ClineRulesToggles,
+	localToggles: ClineRulesToggles,
+): Promise<Map<string, AutoRuleEntry>> {
+	const registry = new Map<string, AutoRuleEntry>()
+
+	await scanSteeringDir(globalSteeringPath, "global", globalToggles, registry)
+	await scanSteeringDir(localSteeringPath, "local", localToggles, registry)
+
+	return registry
+}
+
+export async function loadRuleContent(entry: AutoRuleEntry, workspaceRoot: string | undefined): Promise<string> {
+	const raw = await fs.readFile(entry.absolutePath, "utf8")
+	const { body } = parseYamlFrontmatter(raw)
+	return resolveFileDirectives(body, workspaceRoot)
+}
+
+async function scanSteeringDir(
+	steeringDir: string,
+	scope: "global" | "local",
+	toggles: ClineRulesToggles,
+	registry: Map<string, AutoRuleEntry>,
+): Promise<void> {
+	if (!(await fileExistsAtPath(steeringDir)) || !(await isDirectory(steeringDir))) {
+		return
+	}
+
+	let filePaths: string[]
+	try {
+		filePaths = await readDirectoryRecursive(steeringDir, ".md")
+	} catch {
+		Logger.error(`Failed to read Kiro steering directory at ${steeringDir}`)
+		return
+	}
+
+	for (const filePath of filePaths) {
+		const absolutePath = path.resolve(steeringDir, filePath)
+
+		// Toggle false → excluded
+		if (absolutePath in toggles && toggles[absolutePath] === false) {
+			continue
+		}
+
+		let raw: string
+		try {
+			raw = (await fs.readFile(absolutePath, "utf8")).trim()
+		} catch {
+			Logger.error(`Failed to read Kiro steering file at ${absolutePath}`)
+			continue
+		}
+
+		if (!raw) continue
+
+		const parsed = parseYamlFrontmatter(raw)
+		if (parsed.hadFrontmatter && parsed.parseError) continue
+
+		const inclusion = typeof parsed.data.inclusion === "string" ? parsed.data.inclusion.trim().toLowerCase() : ""
+
+		if (inclusion === "auto") {
+			const description = typeof parsed.data.description === "string" ? parsed.data.description.trim() : ""
+			if (!description) {
+				Logger.error(`inclusion: auto requires a 'description' field in frontmatter, but none was found`)
+				continue
+			}
+			const key = `${scope}:${filePath}`
+			const displayName = typeof parsed.data.name === "string" ? parsed.data.name.trim() || undefined : undefined
+			registry.set(key, { key, displayName, description, absolutePath, scope, mode: "auto" })
+		} else if (inclusion === "manual") {
+			// Manual rules included only when toggle is explicitly true
+			if (toggles[absolutePath] !== true) continue
+			const description = typeof parsed.data.description === "string" ? parsed.data.description.trim() : ""
+			if (!description) continue
+			const key = `${scope}:${filePath}`
+			const displayName = typeof parsed.data.name === "string" ? parsed.data.name.trim() || undefined : undefined
+			registry.set(key, { key, displayName, description, absolutePath, scope, mode: "manual" })
+		}
+		// All other inclusion modes → skip (handled by existing loader)
 	}
 }
 
