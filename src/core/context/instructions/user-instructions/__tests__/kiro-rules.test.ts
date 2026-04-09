@@ -4,7 +4,14 @@ import fs from "fs/promises"
 import os from "os"
 import path from "path"
 import { parseYamlFrontmatter } from "../frontmatter"
-import { evaluateKiroInclusion, getLocalKiroSteering, normalizeFileMatchPattern } from "../kiro-rules"
+import {
+	AutoRuleEntry,
+	buildAutoRuleRegistry,
+	evaluateKiroInclusion,
+	getLocalKiroSteering,
+	loadRuleContent,
+	normalizeFileMatchPattern,
+} from "../kiro-rules"
 import { synchronizeRuleToggles } from "../rule-helpers"
 
 // ---------------------------------------------------------------------------
@@ -36,8 +43,13 @@ describe("evaluateKiroInclusion", () => {
 		expect(result.included).to.equal(false)
 	})
 
-	it("auto → included (with warning)", () => {
+	it("auto → excluded", () => {
 		const result = evaluateKiroInclusion({ inclusion: "auto", description: "test" }, [])
+		expect(result.included).to.equal(false)
+	})
+
+	it("auto without description → excluded", () => {
+		const result = evaluateKiroInclusion({ inclusion: "auto" }, [])
 		expect(result.included).to.equal(false)
 	})
 
@@ -260,6 +272,244 @@ describe("toggle-off exclusion", () => {
 			expect(result.instructions).to.be.undefined
 		} finally {
 			await fs.rm(tmp, { recursive: true, force: true })
+		}
+	})
+})
+
+// ---------------------------------------------------------------------------
+// buildAutoRuleRegistry
+// ---------------------------------------------------------------------------
+describe("buildAutoRuleRegistry", () => {
+	it("collects auto (with description) and manual (toggled on) rules, skips always/fileMatch", async () => {
+		const globalDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-global-"))
+		const localDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-local-"))
+		try {
+			const autoPath = path.join(globalDir, "auto-rule.md")
+			const alwaysPath = path.join(globalDir, "always-rule.md")
+			const manualPath = path.join(localDir, "manual-on.md")
+			const fmPath = path.join(localDir, "filematch-rule.md")
+
+			// Global: auto rule with description
+			await fs.writeFile(autoPath, "---\ninclusion: auto\ndescription: Auto description\nname: Auto Rule\n---\nAuto body")
+			// Global: always rule (should be skipped)
+			await fs.writeFile(alwaysPath, "---\ninclusion: always\ndescription: Always desc\n---\nAlways body")
+			// Local: manual rule toggled on
+			await fs.writeFile(
+				manualPath,
+				"---\ninclusion: manual\ndescription: Manual desc\nname: Manual Rule\n---\nManual body",
+			)
+			// Local: fileMatch rule (should be skipped)
+			await fs.writeFile(
+				fmPath,
+				"---\ninclusion: fileMatch\nfileMatchPattern: '**/*.ts'\ndescription: FM desc\n---\nFM body",
+			)
+
+			const localToggles: ClineRulesToggles = {
+				[path.resolve(manualPath)]: true,
+			}
+
+			const registry = await buildAutoRuleRegistry(globalDir, localDir, {}, localToggles)
+
+			expect(registry.size).to.equal(2)
+
+			// Keys include the absolute path from readDirectoryRecursive
+			const keys = [...registry.keys()]
+			const autoKey = keys.find((k) => k.startsWith("global:") && k.endsWith("auto-rule.md"))
+			const manualKey = keys.find((k) => k.startsWith("local:") && k.endsWith("manual-on.md"))
+			expect(autoKey).to.not.be.undefined
+			expect(manualKey).to.not.be.undefined
+
+			// always and fileMatch rules should not appear
+			const alwaysKey = keys.find((k) => k.endsWith("always-rule.md"))
+			const fmKey = keys.find((k) => k.endsWith("filematch-rule.md"))
+			expect(alwaysKey).to.be.undefined
+			expect(fmKey).to.be.undefined
+		} finally {
+			await fs.rm(globalDir, { recursive: true, force: true })
+			await fs.rm(localDir, { recursive: true, force: true })
+		}
+	})
+
+	it("keys use global: and local: scope prefixes", async () => {
+		const globalDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-global-"))
+		const localDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-local-"))
+		try {
+			await fs.writeFile(
+				path.join(globalDir, "review.md"),
+				"---\ninclusion: auto\ndescription: Review standards\n---\nReview body",
+			)
+			await fs.writeFile(
+				path.join(localDir, "testing.md"),
+				"---\ninclusion: auto\ndescription: Testing standards\n---\nTesting body",
+			)
+
+			const registry = await buildAutoRuleRegistry(globalDir, localDir, {}, {})
+
+			const keys = [...registry.keys()]
+			const globalKey = keys.find((k) => k.startsWith("global:") && k.endsWith("review.md"))
+			const localKey = keys.find((k) => k.startsWith("local:") && k.endsWith("testing.md"))
+			expect(globalKey).to.not.be.undefined
+			expect(localKey).to.not.be.undefined
+
+			expect(registry.get(globalKey!)!.scope).to.equal("global")
+			expect(registry.get(localKey!)!.scope).to.equal("local")
+		} finally {
+			await fs.rm(globalDir, { recursive: true, force: true })
+			await fs.rm(localDir, { recursive: true, force: true })
+		}
+	})
+
+	it("excludes auto rule without description", async () => {
+		const globalDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-global-"))
+		const localDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-local-"))
+		try {
+			await fs.writeFile(
+				path.join(globalDir, "no-desc.md"),
+				"---\ninclusion: auto\nname: No Description\n---\nBody without description",
+			)
+
+			const registry = await buildAutoRuleRegistry(globalDir, localDir, {}, {})
+
+			expect(registry.size).to.equal(0)
+		} finally {
+			await fs.rm(globalDir, { recursive: true, force: true })
+			await fs.rm(localDir, { recursive: true, force: true })
+		}
+	})
+
+	it("excludes manual rule with toggle=false (default)", async () => {
+		const globalDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-global-"))
+		const localDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-local-"))
+		try {
+			await fs.writeFile(
+				path.join(localDir, "manual-off.md"),
+				"---\ninclusion: manual\ndescription: Manual off\n---\nManual body",
+			)
+
+			// No toggle entry → manual defaults to excluded
+			const registry = await buildAutoRuleRegistry(globalDir, localDir, {}, {})
+
+			expect(registry.size).to.equal(0)
+		} finally {
+			await fs.rm(globalDir, { recursive: true, force: true })
+			await fs.rm(localDir, { recursive: true, force: true })
+		}
+	})
+
+	it("includes manual rule with toggle=true and sets mode to manual", async () => {
+		const globalDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-global-"))
+		const localDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-local-"))
+		try {
+			const manualPath = path.join(localDir, "manual-on.md")
+			await fs.writeFile(
+				manualPath,
+				"---\ninclusion: manual\ndescription: Manual on desc\nname: Manual On\n---\nManual body",
+			)
+
+			const localToggles: ClineRulesToggles = {
+				[path.resolve(manualPath)]: true,
+			}
+
+			const registry = await buildAutoRuleRegistry(globalDir, localDir, {}, localToggles)
+
+			expect(registry.size).to.equal(1)
+			const keys = [...registry.keys()]
+			const manualKey = keys.find((k) => k.startsWith("local:") && k.endsWith("manual-on.md"))
+			expect(manualKey).to.not.be.undefined
+			const entry = registry.get(manualKey!)!
+			expect(entry.mode).to.equal("manual")
+			expect(entry.description).to.equal("Manual on desc")
+			expect(entry.displayName).to.equal("Manual On")
+		} finally {
+			await fs.rm(globalDir, { recursive: true, force: true })
+			await fs.rm(localDir, { recursive: true, force: true })
+		}
+	})
+
+	it("excludes auto rule when toggle=false", async () => {
+		const globalDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-global-"))
+		const localDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-local-"))
+		try {
+			const toggledPath = path.join(globalDir, "toggled-off.md")
+			await fs.writeFile(toggledPath, "---\ninclusion: auto\ndescription: Should be excluded\n---\nBody")
+
+			const globalToggles: ClineRulesToggles = {
+				[path.resolve(toggledPath)]: false,
+			}
+
+			const registry = await buildAutoRuleRegistry(globalDir, localDir, globalToggles, {})
+
+			expect(registry.size).to.equal(0)
+		} finally {
+			await fs.rm(globalDir, { recursive: true, force: true })
+			await fs.rm(localDir, { recursive: true, force: true })
+		}
+	})
+
+	it("returns empty registry for empty directories", async () => {
+		const globalDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-global-"))
+		const localDir = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-reg-local-"))
+		try {
+			const registry = await buildAutoRuleRegistry(globalDir, localDir, {}, {})
+
+			expect(registry.size).to.equal(0)
+		} finally {
+			await fs.rm(globalDir, { recursive: true, force: true })
+			await fs.rm(localDir, { recursive: true, force: true })
+		}
+	})
+})
+
+// ---------------------------------------------------------------------------
+// loadRuleContent
+// ---------------------------------------------------------------------------
+describe("loadRuleContent", () => {
+	function makeEntry(absolutePath: string): AutoRuleEntry {
+		return {
+			key: "local:test-rule.md",
+			description: "Test rule",
+			absolutePath,
+			scope: "local",
+			mode: "auto",
+		}
+	}
+
+	it("strips frontmatter and returns body", async () => {
+		const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-load-"))
+		try {
+			const filePath = path.join(tmp, "rule.md")
+			await fs.writeFile(filePath, "---\ninclusion: auto\ndescription: Test\n---\nBody content here")
+
+			const result = await loadRuleContent(makeEntry(filePath), tmp)
+			expect(result).to.equal("Body content here")
+		} finally {
+			await fs.rm(tmp, { recursive: true, force: true })
+		}
+	})
+
+	it("resolves #[[file:...]] directives", async () => {
+		const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "kiro-load-"))
+		try {
+			const includedPath = path.join(tmp, "included.txt")
+			await fs.writeFile(includedPath, "included content")
+
+			const rulePath = path.join(tmp, "rule.md")
+			await fs.writeFile(rulePath, `---\ninclusion: auto\ndescription: Test\n---\nBefore #[[file:included.txt]] After`)
+
+			const result = await loadRuleContent(makeEntry(rulePath), tmp)
+			expect(result).to.equal("Before included content After")
+		} finally {
+			await fs.rm(tmp, { recursive: true, force: true })
+		}
+	})
+
+	it("throws when file does not exist", async () => {
+		const entry = makeEntry("/nonexistent/path/to/rule.md")
+		try {
+			await loadRuleContent(entry, undefined)
+			expect.fail("should have thrown")
+		} catch (err: unknown) {
+			expect(err).to.be.instanceOf(Error)
 		}
 	})
 })
