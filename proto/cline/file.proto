@@ -52,6 +52,9 @@ service FileService {
   // Toggle an Agents rule (enable or disable)
   rpc toggleAgentsRule(ToggleAgentsRuleRequest) returns (ClineRulesToggles);
 
+  // Toggle a Kiro steering rule (enable or disable)
+  rpc toggleKiroSteeringRule(ToggleKiroSteeringRuleRequest) returns (ToggleKiroSteeringRules);
+
   // Refreshes all rule toggles (Cline, External, and Workflows)
   rpc refreshRules(EmptyRequest) returns (RefreshedRules);
 
@@ -223,6 +226,20 @@ message ToggleCursorRuleRequest {
   Metadata metadata = 1;
   string rule_path = 2; // Path to the rule file
   bool enabled = 3; // Whether to enable or disable the rule
+}
+
+// Request to toggle a Kiro steering rule
+message ToggleKiroSteeringRuleRequest {
+  Metadata metadata = 1;
+  RuleScope scope = 2; // Scope of the rule (local or global)
+  string rule_path = 3; // Path to the rule file
+  bool enabled = 4; // Whether to enable or disable the rule
+}
+
+// Response for toggleKiroSteeringRule operation
+message ToggleKiroSteeringRules {
+  ClineRulesToggles kiro_global_steering_toggles = 1;
+  ClineRulesToggles kiro_local_steering_toggles = 2;
 }
 
 // Request to toggle a workflow on or off

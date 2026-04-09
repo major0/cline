@@ -51,7 +51,7 @@ async function substituteDirectives(
 	for (const match of matches) {
 		const fullMatch = match[0]
 		const rawPath = match[1].trim()
-		const matchStart = match.index!
+		const matchStart = match.index ?? 0
 
 		result += text.slice(lastIndex, matchStart)
 		lastIndex = matchStart + fullMatch.length

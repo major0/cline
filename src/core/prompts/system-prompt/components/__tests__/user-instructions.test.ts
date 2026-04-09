@@ -4,7 +4,7 @@ import { getUserInstructions } from "../user_instructions"
 
 function makeContext(overrides: Partial<SystemPromptContext>): SystemPromptContext {
 	return {
-		providerInfo: { name: "test", model: { id: "test", info: {} } } as any,
+		providerInfo: { name: "test", model: { id: "test", info: {} } } as unknown as SystemPromptContext["providerInfo"],
 		ide: "test",
 		...overrides,
 	}
@@ -21,8 +21,8 @@ describe("getUserInstructions — Kiro steering ordering", () => {
 		})
 		const result = await getUserInstructions(variant, context)
 		expect(result).to.be.a("string")
-		const globalIdx = result!.indexOf("GLOBAL_KIRO_MARKER")
-		const localIdx = result!.indexOf("LOCAL_KIRO_MARKER")
+		const globalIdx = result?.indexOf("GLOBAL_KIRO_MARKER") ?? -1
+		const localIdx = result?.indexOf("LOCAL_KIRO_MARKER") ?? -1
 		expect(globalIdx).to.be.greaterThan(-1)
 		expect(localIdx).to.be.greaterThan(-1)
 		expect(globalIdx).to.be.lessThan(localIdx)
@@ -37,10 +37,10 @@ describe("getUserInstructions — Kiro steering ordering", () => {
 		})
 		const result = await getUserInstructions(variant, context)
 		expect(result).to.be.a("string")
-		const agentsIdx = result!.indexOf("AGENTS_MARKER")
-		const globalKiroIdx = result!.indexOf("GLOBAL_KIRO_MARKER")
-		const localKiroIdx = result!.indexOf("LOCAL_KIRO_MARKER")
-		const ignoreIdx = result!.indexOf("CLINEIGNORE_MARKER")
+		const agentsIdx = result?.indexOf("AGENTS_MARKER") ?? -1
+		const globalKiroIdx = result?.indexOf("GLOBAL_KIRO_MARKER") ?? -1
+		const localKiroIdx = result?.indexOf("LOCAL_KIRO_MARKER") ?? -1
+		const ignoreIdx = result?.indexOf("CLINEIGNORE_MARKER") ?? -1
 		expect(agentsIdx).to.be.lessThan(globalKiroIdx)
 		expect(globalKiroIdx).to.be.lessThan(localKiroIdx)
 		expect(localKiroIdx).to.be.lessThan(ignoreIdx)
