@@ -11,7 +11,7 @@ import { Logger } from "@/shared/services/Logger"
 import { resolveFileDirectives } from "./file-directive"
 import { parseYamlFrontmatter } from "./frontmatter"
 
-type KiroSteeringResult = {
+export type KiroSteeringResult = {
 	instructions?: string
 	activatedRules: string[]
 }
@@ -136,16 +136,17 @@ async function loadKiroSteeringFiles(
 export async function getGlobalKiroSteering(
 	toggles: ClineRulesToggles,
 	opts?: { candidatePaths?: string[] },
-): Promise<{ instructions?: string }> {
+): Promise<KiroSteeringResult> {
 	const globalPath = getKiroGlobalSteeringPath()
 	const result = await loadKiroSteeringFiles(globalPath, globalPath, toggles, opts?.candidatePaths ?? [], undefined)
 
 	if (!result.instructions) {
-		return { instructions: undefined }
+		return { instructions: undefined, activatedRules: [] }
 	}
 
 	return {
 		instructions: formatResponse.kiroSteeringGlobalInstructions(globalPath, result.instructions),
+		activatedRules: result.activatedRules,
 	}
 }
 
@@ -153,16 +154,17 @@ export async function getLocalKiroSteering(
 	cwd: string,
 	toggles: ClineRulesToggles,
 	opts?: { candidatePaths?: string[] },
-): Promise<{ instructions?: string }> {
+): Promise<KiroSteeringResult> {
 	const localPath = path.resolve(cwd, GlobalFileNames.kiroSteeringDir)
 	const result = await loadKiroSteeringFiles(localPath, cwd, toggles, opts?.candidatePaths ?? [], cwd)
 
 	if (!result.instructions) {
-		return { instructions: undefined }
+		return { instructions: undefined, activatedRules: [] }
 	}
 
 	return {
 		instructions: formatResponse.kiroSteeringLocalInstructions(cwd, result.instructions),
+		activatedRules: result.activatedRules,
 	}
 }
 
@@ -178,14 +180,14 @@ export async function refreshKiroSteeringToggles(
 	const globalPath = getKiroGlobalSteeringPath()
 	const updatedGlobalToggles = await synchronizeRuleToggles(globalPath, globalToggles, ".md")
 	// Set manual rules to disabled for newly discovered files
-	await applyManualDefaults(globalPath, globalToggles, updatedGlobalToggles)
+	await applyManualDefaults(globalToggles, updatedGlobalToggles)
 	controller.stateManager.setGlobalState("kiroGlobalSteeringToggles", updatedGlobalToggles)
 
 	// Local toggles
 	const localToggles = controller.stateManager.getWorkspaceStateKey("kiroLocalSteeringToggles")
 	const localPath = path.resolve(workingDirectory, GlobalFileNames.kiroSteeringDir)
 	const updatedLocalToggles = await synchronizeRuleToggles(localPath, localToggles, ".md")
-	await applyManualDefaults(localPath, localToggles, updatedLocalToggles)
+	await applyManualDefaults(localToggles, updatedLocalToggles)
 	controller.stateManager.setWorkspaceState("kiroLocalSteeringToggles", updatedLocalToggles)
 
 	return {
@@ -198,11 +200,7 @@ export async function refreshKiroSteeringToggles(
  * For newly discovered files with inclusion: manual, set their toggle to false.
  * A file is "newly discovered" if it exists in updatedToggles but not in previousToggles.
  */
-async function applyManualDefaults(
-	_steeringDir: string,
-	previousToggles: ClineRulesToggles,
-	updatedToggles: ClineRulesToggles,
-): Promise<void> {
+async function applyManualDefaults(previousToggles: ClineRulesToggles, updatedToggles: ClineRulesToggles): Promise<void> {
 	for (const filePath of Object.keys(updatedToggles)) {
 		// Only process newly discovered files
 		if (filePath in previousToggles) continue
