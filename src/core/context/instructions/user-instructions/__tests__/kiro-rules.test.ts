@@ -1,4 +1,7 @@
+import { load_steering_rule_variants } from "@core/prompts/system-prompt/tools/load_steering_rule"
 import { ClineRulesToggles } from "@shared/cline-rules"
+import { ModelFamily } from "@shared/prompts"
+import { ClineDefaultTool, READ_ONLY_TOOLS } from "@shared/tools"
 import { expect } from "chai"
 import fs from "fs/promises"
 import os from "os"
@@ -563,5 +566,31 @@ describe("steeringSummaryInstructions", () => {
 	it("empty entries → undefined", () => {
 		const result = formatResponse.steeringSummaryInstructions([])
 		expect(result).to.be.undefined
+	})
+})
+
+// ---------------------------------------------------------------------------
+// load_steering_rule tool registration
+// ---------------------------------------------------------------------------
+describe("load_steering_rule tool registration", () => {
+	it("LOAD_STEERING_RULE exists in ClineDefaultTool enum", () => {
+		expect(ClineDefaultTool.LOAD_STEERING_RULE).to.equal("load_steering_rule")
+	})
+
+	it("LOAD_STEERING_RULE is in READ_ONLY_TOOLS", () => {
+		expect(READ_ONLY_TOOLS).to.include(ClineDefaultTool.LOAD_STEERING_RULE)
+	})
+
+	it("tool variants registered for generic and native-next-gen", () => {
+		expect(load_steering_rule_variants).to.have.length(2)
+		const families = load_steering_rule_variants.map((v) => v.variant)
+		expect(families).to.include(ModelFamily.GENERIC)
+		expect(families).to.include(ModelFamily.NATIVE_NEXT_GEN)
+	})
+
+	it("contextRequirements returns false when steeringSummaryInstructions is undefined", () => {
+		const variant = load_steering_rule_variants[0]
+		expect(variant.contextRequirements!({ steeringSummaryInstructions: undefined } as any)).to.equal(false)
+		expect(variant.contextRequirements!({ steeringSummaryInstructions: "some summary" } as any)).to.equal(true)
 	})
 })
