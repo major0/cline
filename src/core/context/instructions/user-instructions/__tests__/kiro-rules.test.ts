@@ -513,3 +513,55 @@ describe("loadRuleContent", () => {
 		}
 	})
 })
+
+// ---------------------------------------------------------------------------
+// steeringSummaryInstructions (formatResponse)
+// ---------------------------------------------------------------------------
+import { formatResponse } from "@core/prompts/responses"
+
+describe("steeringSummaryInstructions", () => {
+	const entries: AutoRuleEntry[] = [
+		{
+			key: "global:code-review.md",
+			displayName: "Code Review",
+			description: "Code review standards",
+			absolutePath: "/path/to/code-review.md",
+			scope: "global",
+			mode: "auto",
+		},
+		{
+			key: "local:design-review.md",
+			description: "Design review criteria",
+			absolutePath: "/path/to/design-review.md",
+			scope: "local",
+			mode: "manual",
+		},
+	]
+
+	it("non-empty entries → formatted string with all keys and descriptions", () => {
+		const result = formatResponse.steeringSummaryInstructions(entries)
+		expect(result).to.be.a("string")
+		expect(result).to.include("# Available Steering Rules")
+		expect(result).to.include('"global:code-review.md"')
+		expect(result).to.include("Code review standards")
+		expect(result).to.include('"local:design-review.md"')
+		expect(result).to.include("Design review criteria")
+	})
+
+	it("entry with displayName → name appears in output", () => {
+		const result = formatResponse.steeringSummaryInstructions(entries)!
+		expect(result).to.include("(Code Review)")
+		expect(result).to.include('• "global:code-review.md" (Code Review) — Code review standards')
+	})
+
+	it('entry with mode "manual" → [manual — user-activated] tag present', () => {
+		const result = formatResponse.steeringSummaryInstructions(entries)!
+		expect(result).to.include("[manual — user-activated]")
+		expect(result).to.include('• "local:design-review.md" — Design review criteria [manual — user-activated]')
+	})
+
+	it("empty entries → undefined", () => {
+		const result = formatResponse.steeringSummaryInstructions([])
+		expect(result).to.be.undefined
+	})
+})

@@ -45,4 +45,29 @@ describe("getUserInstructions — Kiro steering ordering", () => {
 		expect(globalKiroIdx).to.be.lessThan(localKiroIdx)
 		expect(localKiroIdx).to.be.lessThan(ignoreIdx)
 	})
+
+	it("steering summary appears after local Kiro steering and before .clineignore", async () => {
+		const context = makeContext({
+			localKiroSteeringInstructions: "LOCAL_KIRO_MARKER",
+			steeringSummaryInstructions: "STEERING_SUMMARY_MARKER",
+			clineIgnoreInstructions: "CLINEIGNORE_MARKER",
+		})
+		const result = await getUserInstructions(variant, context)
+		expect(result).to.be.a("string")
+		const localKiroIdx = result?.indexOf("LOCAL_KIRO_MARKER") ?? -1
+		const summaryIdx = result?.indexOf("STEERING_SUMMARY_MARKER") ?? -1
+		const ignoreIdx = result?.indexOf("CLINEIGNORE_MARKER") ?? -1
+		expect(localKiroIdx).to.be.lessThan(summaryIdx)
+		expect(summaryIdx).to.be.lessThan(ignoreIdx)
+	})
+
+	it("omits steering summary when undefined", async () => {
+		const context = makeContext({
+			localKiroSteeringInstructions: "LOCAL_KIRO_MARKER",
+			clineIgnoreInstructions: "CLINEIGNORE_MARKER",
+		})
+		const result = await getUserInstructions(variant, context)
+		expect(result).to.be.a("string")
+		expect(result).to.not.include("STEERING_SUMMARY")
+	})
 })
