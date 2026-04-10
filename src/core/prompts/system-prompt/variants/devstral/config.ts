@@ -51,6 +51,7 @@ export const config = createVariant(ModelFamily.DEVSTRAL)
 		ClineDefaultTool.ATTEMPT,
 		ClineDefaultTool.PLAN_MODE,
 		ClineDefaultTool.MCP_DOCS,
+		ClineDefaultTool.LOAD_STEERING_RULE,
 		ClineDefaultTool.TODO,
 		ClineDefaultTool.USE_SKILL,
 		ClineDefaultTool.USE_SUBAGENTS,

@@ -61,6 +61,7 @@ export const config = createVariant(ModelFamily.GPT_5)
 		ClineDefaultTool.ATTEMPT,
 		ClineDefaultTool.PLAN_MODE,
 		ClineDefaultTool.MCP_DOCS,
+		ClineDefaultTool.LOAD_STEERING_RULE,
 		ClineDefaultTool.TODO,
 		ClineDefaultTool.GENERATE_EXPLANATION,
 		ClineDefaultTool.USE_SKILL,

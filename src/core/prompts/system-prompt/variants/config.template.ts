@@ -62,6 +62,7 @@ export const config: Omit<PromptVariant, "id"> = createVariant(ModelFamily.GENER
 		ClineDefaultTool.NEW_TASK,
 		ClineDefaultTool.PLAN_MODE,
 		ClineDefaultTool.MCP_DOCS,
+		ClineDefaultTool.LOAD_STEERING_RULE,
 		ClineDefaultTool.TODO,
 	)
 	.placeholders({
@@ -148,6 +149,7 @@ export const createAdvancedVariant = (family: ModelFamily) =>
 			ClineDefaultTool.NEW_TASK,
 			ClineDefaultTool.PLAN_MODE,
 			ClineDefaultTool.MCP_DOCS,
+			ClineDefaultTool.LOAD_STEERING_RULE,
 			ClineDefaultTool.TODO,
 			ClineDefaultTool.USE_SUBAGENTS,
 		)
