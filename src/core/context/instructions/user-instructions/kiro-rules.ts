@@ -71,6 +71,17 @@ export type AutoRuleEntry = {
 	mode: "auto" | "manual"
 }
 
+export async function loadRuleContent(entry: AutoRuleEntry, workspaceRoot: string | undefined): Promise<string> {
+	const raw = await fs.readFile(entry.absolutePath, "utf8")
+	const { body } = parseYamlFrontmatter(raw)
+	return resolveFileDirectives(body, workspaceRoot)
+}
+
+/**
+ * Build the auto rule registry by scanning both steering directories.
+ * This is a convenience wrapper that delegates to loadKiroSteeringFiles
+ * with a shared registry — no duplicate I/O.
+ */
 export async function buildAutoRuleRegistry(
 	globalSteeringPath: string,
 	localSteeringPath: string,
@@ -78,79 +89,40 @@ export async function buildAutoRuleRegistry(
 	localToggles: ClineRulesToggles,
 ): Promise<Map<string, AutoRuleEntry>> {
 	const registry = new Map<string, AutoRuleEntry>()
-
-	await scanSteeringDir(globalSteeringPath, "global", globalToggles, registry)
-	await scanSteeringDir(localSteeringPath, "local", localToggles, registry)
-
+	await loadKiroSteeringFiles(globalSteeringPath, globalSteeringPath, globalToggles, [], undefined, {
+		registry,
+		scope: "global",
+	})
+	await loadKiroSteeringFiles(localSteeringPath, localSteeringPath, localToggles, [], undefined, {
+		registry,
+		scope: "local",
+	})
 	return registry
 }
 
-export async function loadRuleContent(entry: AutoRuleEntry, workspaceRoot: string | undefined): Promise<string> {
-	const raw = await fs.readFile(entry.absolutePath, "utf8")
-	const { body } = parseYamlFrontmatter(raw)
-	return resolveFileDirectives(body, workspaceRoot)
-}
-
-async function scanSteeringDir(
-	steeringDir: string,
+/**
+ * Collect an auto/manual rule entry into the registry during the main steering scan.
+ * Called from loadKiroSteeringFiles when a registry is provided.
+ */
+function collectRegistryEntry(
+	parsed: { data: Record<string, unknown> },
+	absolutePath: string,
+	filePath: string,
 	scope: "global" | "local",
 	toggles: ClineRulesToggles,
 	registry: Map<string, AutoRuleEntry>,
-): Promise<void> {
-	if (!(await fileExistsAtPath(steeringDir)) || !(await isDirectory(steeringDir))) {
-		return
-	}
+): void {
+	const inclusion = typeof parsed.data.inclusion === "string" ? parsed.data.inclusion.trim().toLowerCase() : ""
+	const description = typeof parsed.data.description === "string" ? parsed.data.description.trim() : ""
+	const displayName = typeof parsed.data.name === "string" ? parsed.data.name.trim() || undefined : undefined
 
-	let filePaths: string[]
-	try {
-		filePaths = await readDirectoryRecursive(steeringDir, ".md")
-	} catch {
-		Logger.error(`Failed to read Kiro steering directory at ${steeringDir}`)
-		return
-	}
-
-	for (const filePath of filePaths) {
-		const absolutePath = path.resolve(steeringDir, filePath)
-
-		// Toggle false → excluded
-		if (absolutePath in toggles && toggles[absolutePath] === false) {
-			continue
-		}
-
-		let raw: string
-		try {
-			raw = (await fs.readFile(absolutePath, "utf8")).trim()
-		} catch {
-			Logger.error(`Failed to read Kiro steering file at ${absolutePath}`)
-			continue
-		}
-
-		if (!raw) continue
-
-		const parsed = parseYamlFrontmatter(raw)
-		if (parsed.hadFrontmatter && parsed.parseError) continue
-
-		const inclusion = typeof parsed.data.inclusion === "string" ? parsed.data.inclusion.trim().toLowerCase() : ""
-
-		if (inclusion === "auto") {
-			const description = typeof parsed.data.description === "string" ? parsed.data.description.trim() : ""
-			if (!description) {
-				Logger.error(`inclusion: auto requires a 'description' field in frontmatter, but none was found`)
-				continue
-			}
-			const key = `${scope}:${filePath}`
-			const displayName = typeof parsed.data.name === "string" ? parsed.data.name.trim() || undefined : undefined
-			registry.set(key, { key, displayName, description, absolutePath, scope, mode: "auto" })
-		} else if (inclusion === "manual") {
-			// Manual rules included only when toggle is explicitly true
-			if (toggles[absolutePath] !== true) continue
-			const description = typeof parsed.data.description === "string" ? parsed.data.description.trim() : ""
-			if (!description) continue
-			const key = `${scope}:${filePath}`
-			const displayName = typeof parsed.data.name === "string" ? parsed.data.name.trim() || undefined : undefined
-			registry.set(key, { key, displayName, description, absolutePath, scope, mode: "manual" })
-		}
-		// All other inclusion modes → skip (handled by existing loader)
+	if (inclusion === "auto") {
+		if (!description) return // error already logged by evaluateKiroInclusion
+		const key = `${scope}:${filePath}`
+		registry.set(key, { key, displayName, description, absolutePath, scope, mode: "auto" })
+	} else if (inclusion === "manual" && toggles[absolutePath] === true && description) {
+		const key = `${scope}:${filePath}`
+		registry.set(key, { key, displayName, description, absolutePath, scope, mode: "manual" })
 	}
 }
 
@@ -160,6 +132,7 @@ async function loadKiroSteeringFiles(
 	toggles: ClineRulesToggles,
 	candidatePaths: string[],
 	workspaceRoot: string | undefined,
+	registryOpts?: { registry: Map<string, AutoRuleEntry>; scope: "global" | "local" },
 ): Promise<KiroSteeringResult> {
 	const activatedRules: string[] = []
 	const parts: string[] = []
@@ -206,6 +179,12 @@ async function loadKiroSteeringFiles(
 
 		// Evaluate inclusion mode
 		const { included } = evaluateKiroInclusion(parsed.data, candidatePaths)
+
+		// Collect auto/manual entries into registry (single-pass, no extra I/O)
+		if (registryOpts && !parsed.parseError) {
+			collectRegistryEntry(parsed, absolutePath, filePath, registryOpts.scope, toggles, registryOpts.registry)
+		}
+
 		if (!included) continue
 
 		// Resolve file directives and append
@@ -226,10 +205,18 @@ async function loadKiroSteeringFiles(
 
 export async function getGlobalKiroSteering(
 	toggles: ClineRulesToggles,
-	opts?: { candidatePaths?: string[] },
+	opts?: { candidatePaths?: string[]; registry?: Map<string, AutoRuleEntry> },
 ): Promise<KiroSteeringResult> {
 	const globalPath = getKiroGlobalSteeringPath()
-	const result = await loadKiroSteeringFiles(globalPath, globalPath, toggles, opts?.candidatePaths ?? [], undefined)
+	const registryOpts = opts?.registry ? { registry: opts.registry, scope: "global" as const } : undefined
+	const result = await loadKiroSteeringFiles(
+		globalPath,
+		globalPath,
+		toggles,
+		opts?.candidatePaths ?? [],
+		undefined,
+		registryOpts,
+	)
 
 	if (!result.instructions) {
 		return { instructions: undefined, activatedRules: [] }
@@ -244,10 +231,11 @@ export async function getGlobalKiroSteering(
 export async function getLocalKiroSteering(
 	cwd: string,
 	toggles: ClineRulesToggles,
-	opts?: { candidatePaths?: string[] },
+	opts?: { candidatePaths?: string[]; registry?: Map<string, AutoRuleEntry> },
 ): Promise<KiroSteeringResult> {
 	const localPath = path.resolve(cwd, GlobalFileNames.kiroSteeringDir)
-	const result = await loadKiroSteeringFiles(localPath, cwd, toggles, opts?.candidatePaths ?? [], cwd)
+	const registryOpts = opts?.registry ? { registry: opts.registry, scope: "local" as const } : undefined
+	const result = await loadKiroSteeringFiles(localPath, cwd, toggles, opts?.candidatePaths ?? [], cwd, registryOpts)
 
 	if (!result.instructions) {
 		return { instructions: undefined, activatedRules: [] }

@@ -20,7 +20,7 @@ import {
 	refreshExternalRulesToggles,
 } from "@core/context/instructions/user-instructions/external-rules"
 import {
-	buildAutoRuleRegistry,
+	type AutoRuleEntry,
 	getGlobalKiroSteering,
 	getLocalKiroSteering,
 	refreshKiroSteeringToggles,
@@ -40,7 +40,6 @@ import {
 	ensureRulesDirectoryExists,
 	ensureTaskDirectoryExists,
 	GlobalFileNames,
-	getKiroGlobalSteeringPath,
 	getSavedApiConversationHistory,
 	getSavedClineMessages,
 } from "@core/storage/disk"
@@ -1927,22 +1926,17 @@ export class Task {
 
 		const localAgentsRulesFileInstructions = await getLocalAgentsRules(this.cwd, agentsLocalToggles)
 
+		const autoRuleRegistry = new Map<string, AutoRuleEntry>()
+
 		const globalKiroSteering = await getGlobalKiroSteering(kiroGlobalToggles, {
 			candidatePaths: evaluationContext.paths,
+			registry: autoRuleRegistry,
 		})
 		const localKiroSteering = await getLocalKiroSteering(this.cwd, kiroLocalToggles, {
 			candidatePaths: evaluationContext.paths,
+			registry: autoRuleRegistry,
 		})
 
-		// Build auto rule registry for progressive disclosure
-		const globalSteeringPath = getKiroGlobalSteeringPath()
-		const localSteeringPath = path.resolve(this.cwd, GlobalFileNames.kiroSteeringDir)
-		const autoRuleRegistry = await buildAutoRuleRegistry(
-			globalSteeringPath,
-			localSteeringPath,
-			kiroGlobalToggles,
-			kiroLocalToggles,
-		)
 		this.taskState.autoRuleRegistry = autoRuleRegistry
 		const steeringSummaryInstructions = formatResponse.steeringSummaryInstructions([...autoRuleRegistry.values()])
 
