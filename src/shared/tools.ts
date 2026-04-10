@@ -19,6 +19,7 @@ export enum ClineDefaultTool {
 	MCP_USE = "use_mcp_tool",
 	MCP_ACCESS = "access_mcp_resource",
 	MCP_DOCS = "load_mcp_documentation",
+	LOAD_STEERING_RULE = "load_steering_rule",
 	NEW_TASK = "new_task",
 	PLAN_MODE = "plan_mode_respond",
 	ACT_MODE = "act_mode_respond",
@@ -64,4 +65,5 @@ export const READ_ONLY_TOOLS = [
 	ClineDefaultTool.WEB_FETCH,
 	ClineDefaultTool.USE_SKILL,
 	ClineDefaultTool.USE_SUBAGENTS,
+	ClineDefaultTool.LOAD_STEERING_RULE,
 ] as const

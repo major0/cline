@@ -12,6 +12,7 @@ import { generate_explanation_variants } from "./generate_explanation"
 import { list_code_definition_names_variants } from "./list_code_definition_names"
 import { list_files_variants } from "./list_files"
 import { load_mcp_documentation_variants } from "./load_mcp_documentation"
+import { load_steering_rule_variants } from "./load_steering_rule"
 import { new_task_variants } from "./new_task"
 import { plan_mode_respond_variants } from "./plan_mode_respond"
 import { read_file_variants } from "./read_file"
@@ -43,6 +44,7 @@ export function registerClineToolSets(): void {
 		...list_code_definition_names_variants,
 		...list_files_variants,
 		...load_mcp_documentation_variants,
+		...load_steering_rule_variants,
 		...new_task_variants,
 		...plan_mode_respond_variants,
 		...read_file_variants,
