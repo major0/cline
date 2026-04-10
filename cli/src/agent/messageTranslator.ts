@@ -368,6 +368,7 @@ function translateSayMessage(
 		case "shell_integration_warning_with_suggestion":
 		case "checkpoint_created":
 		case "load_mcp_documentation":
+		case "load_steering_rule":
 		case "mcp_notification":
 		case "deleted_api_reqs":
 		case "api_req_retried":

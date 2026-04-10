@@ -195,6 +195,7 @@ export type ClineSay =
 	| "use_subagents"
 	| "subagent_usage"
 	| "conditional_rules_applied"
+	| "load_steering_rule"
 
 export interface ClineSayTool {
 	tool:

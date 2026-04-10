@@ -1,5 +1,6 @@
 import { Anthropic } from "@anthropic-ai/sdk"
 import { AssistantMessageContent } from "@core/assistant-message"
+import type { AutoRuleEntry } from "@core/context/instructions/user-instructions/kiro-rules"
 import { ClineAskResponse } from "@shared/WebviewMessage"
 import type { HookExecution } from "./types/HookExecution"
 
@@ -76,6 +77,9 @@ export class TaskState {
 
 	// Hook execution tracking for cancellation
 	activeHookExecution?: HookExecution
+
+	// Auto rule registry for steering rules
+	autoRuleRegistry?: Map<string, AutoRuleEntry>
 
 	// Auto-context summarization
 	currentlySummarizing = false

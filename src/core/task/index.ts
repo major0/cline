@@ -20,6 +20,7 @@ import {
 	refreshExternalRulesToggles,
 } from "@core/context/instructions/user-instructions/external-rules"
 import {
+	buildAutoRuleRegistry,
 	getGlobalKiroSteering,
 	getLocalKiroSteering,
 	refreshKiroSteeringToggles,
@@ -39,6 +40,7 @@ import {
 	ensureRulesDirectoryExists,
 	ensureTaskDirectoryExists,
 	GlobalFileNames,
+	getKiroGlobalSteeringPath,
 	getSavedApiConversationHistory,
 	getSavedClineMessages,
 } from "@core/storage/disk"
@@ -1932,6 +1934,18 @@ export class Task {
 			candidatePaths: evaluationContext.paths,
 		})
 
+		// Build auto rule registry for progressive disclosure
+		const globalSteeringPath = getKiroGlobalSteeringPath()
+		const localSteeringPath = path.resolve(this.cwd, GlobalFileNames.kiroSteeringDir)
+		const autoRuleRegistry = await buildAutoRuleRegistry(
+			globalSteeringPath,
+			localSteeringPath,
+			kiroGlobalToggles,
+			kiroLocalToggles,
+		)
+		this.taskState.autoRuleRegistry = autoRuleRegistry
+		const steeringSummaryInstructions = formatResponse.steeringSummaryInstructions([...autoRuleRegistry.values()])
+
 		const clineIgnoreContent = this.clineIgnoreController.clineIgnoreContent
 		let clineIgnoreInstructions: string | undefined
 		if (clineIgnoreContent) {
@@ -1989,6 +2003,7 @@ export class Task {
 			localAgentsRulesFileInstructions,
 			globalKiroSteeringInstructions: globalKiroSteering.instructions,
 			localKiroSteeringInstructions: localKiroSteering.instructions,
+			steeringSummaryInstructions,
 			clineIgnoreInstructions,
 			preferredLanguageInstructions,
 			browserSettings: this.stateManager.getGlobalSettingsKey("browserSettings"),
